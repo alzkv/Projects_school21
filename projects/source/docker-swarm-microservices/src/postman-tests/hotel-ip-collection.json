@@ -1,0 +1,241 @@
+{
+	"info": {
+		"_postman_id": "81bf0180-14f8-4a88-862d-a9ac7a9772d0",
+		"name": "Hotel App - IP Tests (10.0.2.15)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Login User",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Login as a regular user\", function() {",
+							"    pm.response.to.have.status(200);",
+							"    pm.collectionVariables.set(\"BEARER\", pm.response.headers.get(\"authorization\"));",
+							"    console.log('Bearer token получен');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "authorization",
+						"value": "Basic VXNlcjpxd2VydHk=",
+						"type": "default"
+					}
+				],
+				"url": {
+					"raw": "http://10.0.2.15/session/api/v1/auth/authorize",
+					"host": [
+						"10.0.2.15"
+					],
+					"path": [
+						"session",
+						"api",
+						"v1",
+						"auth",
+						"authorize"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get Hotels",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Get hotels info\", function() {",
+							"    pm.response.to.have.status(200);",
+							"    var jsonData = pm.response.json();",
+							"    if (jsonData && jsonData.length > 0) {",
+							"        pm.collectionVariables.set(\"HOTEL_UID\", jsonData[0].hotelUid);",
+							"        console.log('Hotel UID: ' + jsonData[0].hotelUid);",
+							"    }",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "authorization",
+						"value": "{{BEARER}}",
+						"type": "default"
+					}
+				],
+				"url": {
+					"raw": "http://10.0.2.15/gateway/api/v1/gateway/hotels",
+					"host": [
+						"10.0.2.15"
+					],
+					"path": [
+						"gateway",
+						"api",
+						"v1",
+						"gateway",
+						"hotels"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get Hotel",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Get hotel info\", function() {",
+							"    pm.response.to.have.status(200);",
+							"    console.log('Testing hotel: ' + pm.variables.get('HOTEL_UID'));",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "authorization",
+						"value": "{{BEARER}}",
+						"type": "default"
+					}
+				],
+				"url": {
+					"raw": "http://10.0.2.15/gateway/api/v1/gateway/hotels/{{HOTEL_UID}}",
+					"host": [
+						"10.0.2.15"
+					],
+					"path": [
+						"gateway",
+						"api",
+						"v1",
+						"gateway",
+						"hotels",
+						"{{HOTEL_UID}}"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Book Hotel",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Book hotel\", function() {",
+							"    pm.response.to.have.status(201);",
+							"    console.log('Booking created');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "authorization",
+						"value": "{{BEARER}}",
+						"type": "default"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "default"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"hotelUid\": \"{{HOTEL_UID}}\",\n    \"room\": 1,\n    \"paymentInfo\": \"somePaymentInfo\",\n    \"dateInterval\": {\n        \"from\": \"2025-12-15T00:00:00.000Z\",\n        \"to\": \"2025-12-18T00:00:00.000Z\"\n    },\n    \"roomCost\": 2000\n}"
+				},
+				"url": {
+					"raw": "http://10.0.2.15/gateway/api/v1/gateway/booking",
+					"host": [
+						"10.0.2.15"
+					],
+					"path": [
+						"gateway",
+						"api",
+						"v1",
+						"gateway",
+						"booking"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get User's Loyalty Balance",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Get user's loyalty balance\", function() {",
+							"    pm.response.to.have.status(200);",
+							"    console.log('Loyalty info retrieved');",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "authorization",
+						"value": "{{BEARER}}",
+						"type": "default"
+					}
+				],
+				"url": {
+					"raw": "http://10.0.2.15/gateway/api/v1/gateway/loyalty",
+					"host": [
+						"10.0.2.15"
+					],
+					"path": [
+						"gateway",
+						"api",
+						"v1",
+						"gateway",
+						"loyalty"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{
+			"key": "BEARER",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "HOTEL_UID",
+			"value": "",
+			"type": "string"
+		}
+	]
+}

@@ -21,14 +21,14 @@
 
 ## Избранные проекты
 
-| Проект | Что демонстрирует |
-|---|---|
-| [Bank of Anthos: DevOps-платформа](projects/bank-of-anthos-devops.md) | Kubernetes, k3s, Helm, Kaniko, Trivy, RBAC, IaC |
-| [CI/CD для микросервисного приложения](projects/ci-cd-kubernetes.md) | GitLab CI/CD, GitLab Runner, тестирование и staging |
-| [Микросервисы в Docker Swarm](projects/docker-swarm-microservices.md) | Docker Compose, Swarm, сети, репликация, PostgreSQL и RabbitMQ |
-| [Мониторинг микросервисов](projects/observability-stack.md) | Prometheus, Grafana, Loki, Promtail, Alertmanager, Micrometer |
-| [Backend игры «Крестики-нолики»](projects/python-tic-tac-toe.md) | Python, Flask, PostgreSQL, SQLAlchemy, Basic Auth |
-| [Задача коммивояжёра в PostgreSQL](projects/sql-tsp.md) | ANSI SQL, рекурсивные запросы и оптимизация маршрутов |
+| Проект | Что демонстрирует | Исходники |
+|---|---|---|
+| [Bank of Anthos: DevOps-платформа](projects/bank-of-anthos-devops.md) | Kubernetes, k3s, Helm, Kaniko, Trivy, RBAC, IaC | [код](projects/source/bank-of-anthos-devops/) |
+| [CI/CD для микросервисного приложения](projects/ci-cd-kubernetes.md) | GitLab CI/CD, GitLab Runner, тестирование и staging | [код](projects/source/ci-cd-kubernetes/) |
+| [Микросервисы в Docker Swarm](projects/docker-swarm-microservices.md) | Docker Compose, Swarm, сети, репликация, PostgreSQL и RabbitMQ | [код](projects/source/docker-swarm-microservices/) |
+| [Мониторинг микросервисов](projects/observability-stack.md) | Prometheus, Grafana, Loki, Promtail, Alertmanager, Micrometer | [код](projects/source/observability-stack/) |
+| [Backend игры «Крестики-нолики»](projects/python-tic-tac-toe.md) | Python, Flask, PostgreSQL, SQLAlchemy, Basic Auth | [код](projects/source/python-tic-tac-toe/) |
+| [Задача коммивояжёра в PostgreSQL](projects/sql-tsp.md) | ANSI SQL, рекурсивные запросы и оптимизация маршрутов | [код](projects/source/sql-tsp/) |
 
 ## Навыки
 

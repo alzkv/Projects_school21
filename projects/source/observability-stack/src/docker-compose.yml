@@ -1,0 +1,198 @@
+services:
+  postgres:
+    image: alvl92/do9_postgres:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: postgres_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-overlay-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    ports:
+      - "5432:5432"
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  rabbitmq:
+    image: alvl92/do9_rabbitmq:latest
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    networks:
+      - app-overlay-network
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  session:
+    image: alvl92/do9_session-service:latest
+    entrypoint: ["./wait-for-it.sh", "postgres:5432", "--timeout=60", "--", "java", "-Xmx256m", "-jar", "app.jar"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: users_db
+    networks:
+      - app-overlay-network
+    ports:
+      - "8081:8081"
+    deploy:
+      replicas: 2
+
+  hotel:
+    image: alvl92/do9_hotel-service:latest
+    entrypoint: ["./wait-for-it.sh", "postgres:5432", "--timeout=60", "--", "java", "-Xmx256m", "-jar", "app.jar"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: hotels_db
+    networks:
+      - app-overlay-network
+    ports:
+      - "8082:8082"
+    deploy:
+      replicas: 2
+
+  payment:
+    image: alvl92/do9_payment-service:latest
+    entrypoint: ["./wait-for-it.sh", "postgres:5432", "--timeout=60", "--", "java", "-Xmx256m", "-jar", "app.jar"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: payments_db
+    networks:
+      - app-overlay-network
+    ports:
+      - "8084:8084"
+    deploy:
+      replicas: 2
+
+  loyalty:
+    image: alvl92/do9_loyalty-service:latest
+    entrypoint: ["./wait-for-it.sh", "postgres:5432", "--timeout=60", "--", "java", "-Xmx256m", "-jar", "app.jar"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: balances_db
+    networks:
+      - app-overlay-network
+    ports:
+      - "8085:8085"
+    deploy:
+      replicas: 2
+
+  report:
+    image: alvl92/do9_report-service:latest
+    entrypoint: ["/bin/bash", "-c", "./wait-for-it.sh postgres:5432 --timeout=60 && ./wait-for-it.sh rabbitmq:5672 --timeout=60 && java -Xmx256m -jar app.jar"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: statistics_db
+      RABBIT_MQ_HOST: rabbitmq
+      RABBIT_MQ_PORT: 5672
+      RABBIT_MQ_USER: guest
+      RABBIT_MQ_PASSWORD: ${REDACTED_SECRET}
+      RABBIT_MQ_QUEUE_NAME: messagequeue
+      RABBIT_MQ_EXCHANGE: messagequeue-exchange
+    networks:
+      - app-overlay-network
+    ports:
+      - "8086:8086"
+    deploy:
+      replicas: 2
+
+  booking:
+    image: alvl92/do9_booking-service:latest
+    entrypoint: ["/bin/bash", "-c", "./wait-for-it.sh postgres:5432 --timeout=60 && ./wait-for-it.sh rabbitmq:5672 --timeout=60 && java -Xmx256m -jar app.jar"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: reservations_db
+      RABBIT_MQ_HOST: rabbitmq
+      RABBIT_MQ_PORT: 5672
+      RABBIT_MQ_USER: guest
+      RABBIT_MQ_PASSWORD: ${REDACTED_SECRET}
+      RABBIT_MQ_QUEUE_NAME: messagequeue
+      RABBIT_MQ_EXCHANGE: messagequeue-exchange
+      HOTEL_SERVICE_HOST: hotel
+      HOTEL_SERVICE_PORT: 8082
+      PAYMENT_SERVICE_HOST: payment
+      PAYMENT_SERVICE_PORT: 8084
+      LOYALTY_SERVICE_HOST: loyalty
+      LOYALTY_SERVICE_PORT: 8085
+    ports:
+      - "8083:8083"
+    networks:
+      - app-overlay-network
+    deploy:
+      replicas: 2
+
+  gateway:
+    image: alvl92/do9_gateway-service:latest
+    entrypoint: ["java", "-Xmx256m", "-jar", "app.jar"]
+    environment:
+      SESSION_SERVICE_HOST: session
+      SESSION_SERVICE_PORT: 8081
+      HOTEL_SERVICE_HOST: hotel
+      HOTEL_SERVICE_PORT: 8082
+      BOOKING_SERVICE_HOST: booking
+      BOOKING_SERVICE_PORT: 8083
+      PAYMENT_SERVICE_HOST: payment
+      PAYMENT_SERVICE_PORT: 8084
+      LOYALTY_SERVICE_HOST: loyalty
+      LOYALTY_SERVICE_PORT: 8085
+      REPORT_SERVICE_HOST: report
+      REPORT_SERVICE_PORT: 8086
+    networks:
+      - app-overlay-network
+    ports:
+      - "8087:8087"
+    deploy:
+      replicas: 2
+
+  nginx-proxy:
+    image: nginx:alpine
+    configs:
+      - source: nginx_conf
+        target: /etc/nginx/nginx.conf
+    networks:
+      - app-overlay-network
+    ports:
+      - "80:80"
+    deploy:
+      replicas: 2
+      placement:
+        constraints: [node.role == manager]
+
+configs:
+  nginx_conf:
+    file: /vagrant/nginx-swarm.conf
+
+networks:
+  app-overlay-network:
+    external: true
+
+volumes:
+  postgres_data:

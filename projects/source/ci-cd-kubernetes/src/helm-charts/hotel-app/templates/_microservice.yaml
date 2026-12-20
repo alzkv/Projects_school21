@@ -1,0 +1,71 @@
+{{- define "hotel-app.microservice" }}
+{{- $service := index .Values .serviceName }}
+{{- if $service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $service.name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  type: {{ $service.type | default "ClusterIP" }}
+  {{- with $service.externalIP }}
+  externalIPs:
+    - {{ . }}
+  {{- end }}
+  ports:
+    - port: {{ $service.port }}
+      targetPort: {{ $service.port }}
+  selector:
+    app: {{ $service.name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $service.name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replicas: {{ $service.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $service.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $service.name }}
+    spec:
+      containers:
+        - name: {{ $service.name }}
+          image: {{ $service.image }}
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: {{ $service.port }}
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secrets
+          env:
+            - name: POSTGRES_HOST
+              value: {{ $.Values.postgres.name }}
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              value: {{ $service.dbName | quote }}
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_USER
+            - name: ${REDACTED_SECRET}
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: ${REDACTED_SECRET}
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              value: {{ $.Values.jpa.ddlAuto | default "update" }}
+            - name: SPRING_JPA_SHOW_SQL
+              value: {{ $.Values.jpa.showSql | default "true" | quote }}
+          resources:
+            {{- toYaml $service.resources | nindent 12 }}
+{{- end }}
+{{- end }}

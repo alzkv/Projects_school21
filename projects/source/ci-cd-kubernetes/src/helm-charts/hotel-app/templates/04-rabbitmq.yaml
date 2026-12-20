@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Values.rabbitmq.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.rabbitmq.name }}
+spec:
+  containers:
+    - name: {{ .Values.rabbitmq.name }}
+      image: {{ .Values.rabbitmq.image }}
+      imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+      ports:
+        - containerPort: {{ .Values.rabbitmq.port }}
+        - containerPort: {{ .Values.rabbitmq.managementPort }}
+      env:
+        - name: RABBITMQ_DEFAULT_USER
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: RABBIT_MQ_USER
+        - name: RABBITMQ_DEFAULT_PASS
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: ${REDACTED_SECRET}
+      readinessProbe:
+        tcpSocket:
+          port: 5672
+        initialDelaySeconds: 15
+        periodSeconds: 5
+      livenessProbe:
+        tcpSocket:
+          port: 5672
+        initialDelaySeconds: 30
+        periodSeconds: 10
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.rabbitmq.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ .Values.rabbitmq.name }}
+  ports:
+    - name: amqp
+      port: {{ .Values.rabbitmq.port }}
+      targetPort: {{ .Values.rabbitmq.port }}
+    - name: management
+      port: {{ .Values.rabbitmq.managementPort }}
+      targetPort: {{ .Values.rabbitmq.managementPort }}
+  type: ClusterIP

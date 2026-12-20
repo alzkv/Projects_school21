@@ -1,0 +1,7 @@
+infrastructure/.cluster/
+infrastructure/.vagrant/
+**/target/
+*.tgz
+*.log
+.kube/
+.env

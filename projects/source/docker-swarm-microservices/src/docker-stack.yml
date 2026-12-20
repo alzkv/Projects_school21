@@ -1,0 +1,199 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:13-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-overlay-network
+    healthcheck:  # ДОБАВИТЬ healthcheck!
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  # 2. RabbitMQ - ПОРТЫ ОСТАВЛЯЕМ, так как не gateway и не session
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    networks:
+      - app-overlay-network
+    ports:
+      - "5672:5672"    # ✅ Можно оставить
+      - "15672:15672"  # ✅ Можно оставить (web интерфейс)
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  # 3. Session Service - НЕТ ПОРТОВ! ⚠️
+  session:
+    image: alvl92/src_session-service:latest
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: users_db
+    networks:
+      - app-overlay-network
+    # НЕТ PORTS - доступ только через nginx
+    deploy:
+      replicas: 2
+
+  # 4. Hotel Service - можно оставить порт для отладки (по желанию)
+  hotel:
+    image: alvl92/src_hotel-service:latest
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: hotels_db
+    ports:
+      - "8082:8082"
+    networks:
+      - app-overlay-network
+    # ports: # По желанию - не запрещено заданием
+    #   - "8082:8082"
+    deploy:
+      replicas: 2
+
+  # 5. Payment Service
+  payment:
+    image: alvl92/src_payment-service:latest
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: payments_db
+    ports:
+      - "8084:8084"
+    networks:
+      - app-overlay-network
+    # ports: # По желанию
+    #   - "8084:8084"
+    deploy:
+      replicas: 2
+
+  # 6. Loyalty Service
+  loyalty:
+    image: alvl92/src_loyalty-service:latest
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: balances_db
+    ports:
+      - "8085:8085"
+    networks:
+      - app-overlay-network
+    deploy:
+      replicas: 2
+
+  # 7. Report Service
+  report:
+    image: alvl92/src_report-service:latest
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: statistics_db
+      RABBIT_MQ_HOST: rabbitmq
+      RABBIT_MQ_PORT: 5672
+      RABBIT_MQ_USER: guest
+      RABBIT_MQ_PASSWORD: ${REDACTED_SECRET}
+      RABBIT_MQ_QUEUE_NAME: messagequeue
+      RABBIT_MQ_EXCHANGE: messagequeue-exchange
+    ports:
+      - "8086:8086"
+    networks:
+      - app-overlay-network
+    deploy:
+      replicas: 2
+
+  # 8. Booking Service
+  booking:
+    image: alvl92/src_booking-service:latest
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${REDACTED_SECRET}
+      POSTGRES_DB: reservations_db
+      RABBIT_MQ_HOST: rabbitmq
+      RABBIT_MQ_PORT: 5672
+      RABBIT_MQ_USER: guest
+      RABBIT_MQ_PASSWORD: ${REDACTED_SECRET}
+      RABBIT_MQ_QUEUE_NAME: messagequeue
+      RABBIT_MQ_EXCHANGE: messagequeue-exchange
+      HOTEL_SERVICE_HOST: hotel
+      HOTEL_SERVICE_PORT: 8082
+      PAYMENT_SERVICE_HOST: payment
+      PAYMENT_SERVICE_PORT: 8084
+      LOYALTY_SERVICE_HOST: loyalty
+      LOYALTY_SERVICE_PORT: 8085
+    ports:
+      - "8083:8083"
+    networks:
+      - app-overlay-network
+    deploy:
+      replicas: 2
+
+  # 9. Gateway Service - НЕТ ПОРТОВ! ⚠️
+  gateway:
+    image: alvl92/src_gateway-service:latest
+    environment:
+      SESSION_SERVICE_HOST: session
+      SESSION_SERVICE_PORT: 8081
+      HOTEL_SERVICE_HOST: hotel
+      HOTEL_SERVICE_PORT: 8082
+      BOOKING_SERVICE_HOST: booking
+      BOOKING_SERVICE_PORT: 8083
+      PAYMENT_SERVICE_HOST: payment
+      PAYMENT_SERVICE_PORT: 8084
+      LOYALTY_SERVICE_HOST: loyalty
+      LOYALTY_SERVICE_PORT: 8085
+      REPORT_SERVICE_HOST: report
+      REPORT_SERVICE_PORT: 8086
+    networks:
+      - app-overlay-network
+    deploy:
+      replicas: 2
+  
+  # 10. NGINX Proxy - единственная точка входа
+  nginx-proxy:
+    image: nginx:alpine
+    volumes:
+      - ./nginx-swarm.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - app-overlay-network
+    ports:
+      - "80:80"  # Единственный обязательный публичный порт
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]
+
+networks:
+  app-overlay-network:
+    driver: overlay
+    attachable: true
+
+volumes:
+  postgres_data:

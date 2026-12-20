@@ -1,0 +1,26 @@
+groups:
+  - name: critical_alerts
+    rules:
+      - alert: AvailableMemoryLessThan100MB
+        expr: node_memory_MemAvailable_bytes / 1024 / 1024 < 100
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Available memory is less than 100 MB"
+
+      - alert: UsedRAMMoreThan1GB
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / 1024 / 1024 / 1024 > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Used RAM is more than 1 GB"
+
+      - alert: CPUUsageExceeds10Percent
+        expr: rate(container_cpu_usage_seconds_total{container_label_com_docker_swarm_service_name!=""}[5m]) * 100 > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU usage for service exceeds 10%"

@@ -1,0 +1,56 @@
+ENV['VAGRANT_SERVER_URL'] = 'https://vagrant.elab.pro'
+
+Vagrant.configure("2") do |config|
+  # Общие настройки
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.box_url = "https://vagrant.elab.pro/ubuntu/jammy64"
+  config.vm.box_check_update = false
+
+
+  config.vm.boot_timeout = 600
+
+  config.vm.synced_folder "./src", "/vagrant", type: "rsync",
+    rsync__exclude: [".git/", "images/"]
+
+  config.vm.provider :libvirt do |libvirt|
+    libvirt.driver = "kvm"
+  end
+
+  config.vm.define "manager01" do |manager|
+    manager.vm.hostname = "manager01"
+    manager.vm.network "private_network", ip: "192.168.56.10"
+
+    manager.vm.provider :libvirt do |lv|
+      lv.memory = 4096
+      lv.cpus = 2
+    end
+
+    manager.vm.provision "shell", path: "src/provision-manager.sh"
+  end
+
+  config.vm.define "worker01" do |node|
+    node.vm.hostname = "worker01"
+    node.vm.network "private_network", ip: "192.168.56.11"
+
+    node.vm.provider :libvirt do |lv|
+      lv.memory = 2048
+      lv.cpus = 2
+    end
+
+    node.vm.provision "shell", path: "src/provision-worker.sh"
+    node.vm.provision "shell", path: "src/join-swarm.sh"
+  end
+
+  config.vm.define "worker02" do |node|
+    node.vm.hostname = "worker02"
+    node.vm.network "private_network", ip: "192.168.56.12"
+
+    node.vm.provider :libvirt do |lv|
+      lv.memory = 2048
+      lv.cpus = 2
+    end
+
+    node.vm.provision "shell", path: "src/provision-worker.sh"
+    node.vm.provision "shell", path: "src/join-swarm.sh"
+  end
+end

@@ -1,0 +1,140 @@
+stages:
+  - build
+  - test
+  - staging
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  MAVEN_CLI_OPTS: "--batch-mode --errors --fail-at-end --show-version"
+  APP_CHART: "src/helm-charts/hotel-app"
+  POSTGRES_HOST: "localhost"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: "testdb"
+  POSTGRES_USER: "sa"
+  POSTGRES_PASSWORD: ${REDACTED_SECRET}
+  RABBIT_MQ_HOST: "localhost"
+  RABBIT_MQ_PORT: "5672"
+  RABBIT_MQ_USER: "guest"
+  RABBIT_MQ_PASSWORD: ${REDACTED_SECRET}
+  RABBIT_MQ_QUEUE_NAME: "messagequeue"
+  RABBIT_MQ_EXCHANGE: "messagequeue-exchange"
+  SESSION_SERVICE_HOST: "localhost"
+  SESSION_SERVICE_PORT: "8081"
+  HOTEL_SERVICE_HOST: "localhost"
+  HOTEL_SERVICE_PORT: "8082"
+  BOOKING_SERVICE_HOST: "localhost"
+  BOOKING_SERVICE_PORT: "8083"
+  PAYMENT_SERVICE_HOST: "localhost"
+  PAYMENT_SERVICE_PORT: "8084"
+  LOYALTY_SERVICE_HOST: "localhost"
+  LOYALTY_SERVICE_PORT: "8085"
+  REPORT_SERVICE_HOST: "localhost"
+  REPORT_SERVICE_PORT: "8086"
+
+.feature_rules:
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^feature_/'
+    - when: never
+
+.maven_job:
+  image: maven:3.9.9-eclipse-temurin-11
+  cache:
+    key: maven
+    paths:
+      - .m2/repository
+
+build:
+  extends:
+    - .maven_job
+    - .feature_rules
+  stage: build
+  script:
+    - |
+      for service in src/services/*-service; do
+        echo "Building $service"
+        mvn $MAVEN_CLI_OPTS -f "$service/pom.xml" -DskipTests package
+      done
+
+test:unit:
+  extends:
+    - .maven_job
+    - .feature_rules
+  stage: test
+  needs:
+    - job: build
+      artifacts: false
+  script:
+    - . src/ci/generate-test-keys.sh
+    - |
+      for service in src/services/*-service; do
+        echo "Testing $service"
+        mvn $MAVEN_CLI_OPTS -f "$service/pom.xml" test
+      done
+
+test:functional:
+  image: alpine:3.21
+  extends: .feature_rules
+  stage: test
+  needs:
+    - job: build
+      artifacts: false
+  before_script:
+    - sh src/ci/install-k8s-tools.sh
+    - sh src/ci/kube-auth.sh
+    - npm install --global newman@6.2.1
+  script:
+    - . src/ci/generate-test-keys.sh
+    - kubectl create namespace ci-test --dry-run=client -o yaml | kubectl apply -f -
+    - |
+      kubectl -n ci-test create secret generic app-secrets \
+        --from-literal=POSTGRES_USER=postgres \
+        --from-literal=${REDACTED_SECRET}
+        --from-literal=RABBIT_MQ_USER=guest \
+        --from-literal=${REDACTED_SECRET}
+        --from-literal=GATEWAY_SERVICE_UUID=b51ceda2-bfa5-11eb-8529-0242ac130003 \
+        --from-literal=BOOKING_SERVICE_UUID=911ccb4c-c055-11eb-8529-0242ac130003 \
+        --from-literal=${REDACTED_SECRET}
+        --from-literal=PUBLIC_KEY="$PUBLIC_KEY" \
+        --dry-run=client -o yaml | kubectl apply -f -
+    - helm upgrade --install hotel-ci "$APP_CHART" --namespace ci-test --set secrets.create=false --wait --timeout 8m
+    - kubectl get pods,services,deployments,replicasets -n ci-test
+    - sh src/ci/wait-for-functional-services.sh
+    - |
+      newman run src/application_tests.postman_collection.json \
+        --env-var USERS_HOST=http://session-service.ci-test.svc.cluster.local \
+        --env-var GATEWAY_HOST=http://gateway-service.ci-test.svc.cluster.local \
+        --env-var USERS_PORT=8081 \
+        --env-var GATEWAY_PORT=8087
+  after_script:
+    - helm uninstall hotel-ci --namespace ci-test || true
+    - kubectl delete namespace ci-test --ignore-not-found --wait=false || true
+
+staging:
+  image: alpine:3.21
+  stage: staging
+  rules:
+    - if: '$CI_COMMIT_TAG'
+      when: manual
+    - when: never
+  before_script:
+    - sh src/ci/install-k8s-tools.sh
+    - sh src/ci/kube-auth.sh
+  script:
+    - . src/ci/generate-test-keys.sh
+    - kubectl create namespace staging --dry-run=client -o yaml | kubectl apply -f -
+    - |
+      kubectl -n staging create secret generic app-secrets \
+        --from-literal=POSTGRES_USER=postgres \
+        --from-literal=${REDACTED_SECRET}
+        --from-literal=RABBIT_MQ_USER=guest \
+        --from-literal=${REDACTED_SECRET}
+        --from-literal=GATEWAY_SERVICE_UUID=b51ceda2-bfa5-11eb-8529-0242ac130003 \
+        --from-literal=BOOKING_SERVICE_UUID=911ccb4c-c055-11eb-8529-0242ac130003 \
+        --from-literal=${REDACTED_SECRET}
+        --from-literal=PUBLIC_KEY="$PUBLIC_KEY" \
+        --dry-run=client -o yaml | kubectl apply -f -
+    - helm upgrade --install hotel-staging "$APP_CHART" --namespace staging --set secrets.create=false --wait --timeout 8m
+    - kubectl get pods,services,deployments,replicasets -n staging -o wide
+  environment:
+    name: staging
+    url: http://192.168.58.10:8087

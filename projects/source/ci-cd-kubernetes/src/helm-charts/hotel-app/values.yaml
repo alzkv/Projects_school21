@@ -1,0 +1,174 @@
+# Global settings
+global:
+  imagePullPolicy: IfNotPresent
+
+# Gateway Service
+gatewayService:
+  enabled: true
+  name: gateway-service
+  image: alvl92/src_gateway-service:latest
+  port: 8087
+  replicas: 1
+  type: LoadBalancer
+  externalIP: 192.168.58.10
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Session Service
+sessionService:
+  dbName: users_db
+  enabled: true
+  name: session-service
+  image: alvl92/src_session-service:latest
+  port: 8081
+  replicas: 1
+  type: LoadBalancer
+  externalIP: 192.168.58.10
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Hotel Service
+hotelService:
+  dbName: hotels_db
+  enabled: true
+  name: hotel-service
+  image: alvl92/src_hotel-service:latest
+  port: 8082
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Booking Service
+bookingService:
+  dbName: reservations_db
+  enabled: true
+  name: booking-service
+  image: alvl92/src_booking-service:latest
+  port: 8083
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Payment Service
+paymentService:
+  dbName: payments_db
+  enabled: true
+  name: payment-service
+  image: alvl92/src_payment-service:latest
+  port: 8084
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Loyalty Service
+loyaltyService:
+  dbName: balances_db
+  enabled: true
+  name: loyalty-service
+  image: alvl92/src_loyalty-service:latest
+  port: 8085
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Report Service
+reportService:
+  dbName: statistics_db
+  enabled: true
+  name: report-service
+  image: alvl92/src_report-service:latest
+  port: 8086
+  replicas: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1024Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+
+# Postgres
+postgres:
+  enabled: true
+  name: postgres
+  image: alvl92/postgres:latest
+  port: 5432
+  database: postgres_db
+
+# RabbitMQ
+rabbitmq:
+  enabled: true
+  name: rabbitmq
+  image: rabbitmq:3-management
+  port: 5672
+  managementPort: 15672
+
+# The CI pipeline creates app-secrets from protected GitLab variables.
+secrets:
+  create: false
+  postgresUser: postgres
+  postgresPassword: postgres
+  rabbitUser: guest
+  rabbitPassword: guest
+  gatewayServiceUuid: b51ceda2-bfa5-11eb-8529-0242ac130003
+  bookingServiceUuid: 911ccb4c-c055-11eb-8529-0242ac130003
+  privateKey: ${REDACTED_SECRET}
+  publicKey: ""
+
+# ConfigMap data
+configMap:
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  RABBIT_MQ_HOST: "rabbitmq"
+  RABBIT_MQ_PORT: "5672"
+  RABBIT_MQ_QUEUE_NAME: "messagequeue"
+  RABBIT_MQ_EXCHANGE: "messagequeue-exchange"
+  SESSION_SERVICE_HOST: "session-service"
+  SESSION_SERVICE_PORT: "8081"
+  HOTEL_SERVICE_HOST: "hotel-service"
+  HOTEL_SERVICE_PORT: "8082"
+  BOOKING_SERVICE_HOST: "booking-service"
+  BOOKING_SERVICE_PORT: "8083"
+  PAYMENT_SERVICE_HOST: "payment-service"
+  PAYMENT_SERVICE_PORT: "8084"
+  LOYALTY_SERVICE_HOST: "loyalty-service"
+  LOYALTY_SERVICE_PORT: "8085"
+  REPORT_SERVICE_HOST: "report-service"
+  REPORT_SERVICE_PORT: "8086"
+  GATEWAY_SERVICE_HOST: "gateway-service"
+  GATEWAY_SERVICE_PORT: "8087"
+
+# JPA/Hibernate settings
+jpa:
+  ddlAuto: update
+  showSql: true

@@ -1,0 +1,178 @@
+version: "3.8"
+
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - prometheus_data:/prometheus
+    configs:
+      - source: prometheus_config
+        target: /etc/prometheus/prometheus.yml
+      - source: alert_rules
+        target: /etc/prometheus/alert.rules.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - monitoring-network
+      - app-overlay-network
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  loki:
+    image: grafana/loki:2.9.0
+    configs:
+      - source: loki_config
+        target: /etc/loki/loki-config.yml
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "3100:3100"
+    networks:
+      - monitoring-network
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  promtail:
+    image: grafana/promtail:2.9.0
+    volumes:
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    configs:
+      - source: promtail_config
+        target: /etc/promtail/promtail-config.yml
+    command: -config.file=/etc/promtail/promtail-config.yml
+    networks:
+      - monitoring-network
+    deploy:
+      mode: global
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    ports:
+      - target: 9100
+        published: 9100
+        mode: host
+    networks:
+      - monitoring-network
+    deploy:
+      mode: global
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    ports:
+      - "9115:9115"
+    networks:
+      - monitoring-network
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - target: 8080
+        published: 8080
+        mode: host
+    networks:
+      - monitoring-network
+    deploy:
+      mode: global
+
+  grafana:
+    image: grafana/grafana:latest
+    volumes:
+      - grafana_data:/var/lib/grafana
+    configs:
+      - source: grafana_datasources
+        target: /etc/grafana/provisioning/datasources/datasources.yml
+      - source: grafana_dashboards_config
+        target: /etc/grafana/provisioning/dashboards/dashboards.yml
+      - source: grafana_dashboard_json
+        target: /var/lib/grafana/dashboards/monitoring.json
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${REDACTED_SECRET}
+    ports:
+      - "3000:3000"
+    networks:
+      - monitoring-network
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    configs:
+      - source: alertmanager_config
+        target: /etc/alertmanager/alertmanager.yml
+    ports:
+      - "9093:9093"
+    networks:
+      - monitoring-network
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+  telegram-bot:
+    image: metalmatze/alertmanager-bot:0.4.3
+    environment:
+      ALERTMANAGER_URL: http://alertmanager:9093
+      TELEGRAM_ADMIN: "${TELEGRAM_ADMIN:?Set TELEGRAM_ADMIN}"
+      TELEGRAM_TOKEN: "${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN}"
+      BOLT_PATH: /data/bot.db
+      STORE: bolt
+      LISTEN_ADDR: 0.0.0.0:9087
+    volumes:
+      - telegram_bot_data:/data
+    networks:
+      - monitoring-network
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+
+configs:
+  prometheus_config:
+    file: ./monitoring/prometheus/prometheus.yml
+  alert_rules:
+    file: ./monitoring/prometheus/alert.rules.yml
+  loki_config:
+    file: ./monitoring/loki/loki-config.yml
+  promtail_config:
+    file: ./monitoring/promtail/promtail-config.yml
+  alertmanager_config:
+    file: ./monitoring/alertmanager/alertmanager.yml
+  grafana_datasources:
+    file: ./monitoring/grafana/provisioning/datasources/datasources.yml
+  grafana_dashboards_config:
+    file: ./monitoring/grafana/provisioning/dashboards/dashboards.yml
+  grafana_dashboard_json:
+    file: ./monitoring/grafana/provisioning/dashboards/monitoring.json
+
+networks:
+  monitoring-network:
+    driver: overlay
+    attachable: true
+  app-overlay-network:
+    external: true
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  telegram_bot_data:

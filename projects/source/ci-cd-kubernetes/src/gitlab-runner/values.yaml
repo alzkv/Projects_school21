@@ -1,0 +1,52 @@
+gitlabUrl: https://git.21-school.ru/
+
+concurrent: 2
+checkInterval: 10
+unregisterRunners: false
+
+rbac:
+  create: true
+
+serviceAccount:
+  create: true
+  name: gitlab-runner
+
+runners:
+  secret: gitlab-runner-secret
+  tags: "do13,kubernetes"
+  runUntagged: true
+  protected: false
+  config: |
+    [[runners]]
+      name = "do13-kubernetes-runner"
+      executor = "kubernetes"
+      request_concurrency = 2
+      [runners.kubernetes]
+        namespace = "gitlab-runner"
+        service_account = "gitlab-runner"
+        image = "docker:27.5.1-cli"
+        privileged = false
+        poll_timeout = 600
+        cpu_request = "250m"
+        cpu_limit = "2"
+        memory_request = "256Mi"
+        memory_limit = "2Gi"
+        helper_cpu_request = "100m"
+        helper_cpu_limit = "500m"
+        helper_memory_request = "128Mi"
+        helper_memory_limit = "512Mi"
+        service_cpu_request = "100m"
+        service_cpu_limit = "1"
+        service_memory_request = "128Mi"
+        service_memory_limit = "1Gi"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+metrics:
+  enabled: true

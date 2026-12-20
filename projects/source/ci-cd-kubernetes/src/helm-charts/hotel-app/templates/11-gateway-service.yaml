@@ -1,0 +1,52 @@
+{{- if .Values.gatewayService.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.gatewayService.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.gatewayService.name }}
+spec:
+  replicas: {{ .Values.gatewayService.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.gatewayService.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.gatewayService.name }}
+    spec:
+      containers:
+        - name: {{ .Values.gatewayService.name }}
+          image: {{ .Values.gatewayService.image }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: {{ .Values.gatewayService.port }}
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secrets
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xmx256m"
+          resources:
+            {{- toYaml .Values.gatewayService.resources | nindent 12 }}
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.gatewayService.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ .Values.gatewayService.name }}
+  ports:
+    - port: {{ .Values.gatewayService.port }}
+      targetPort: {{ .Values.gatewayService.port }}
+  type: {{ .Values.gatewayService.type }}
+  externalIPs:
+    - {{ .Values.gatewayService.externalIP }}
+{{- end }}

@@ -1,0 +1,40 @@
+ENV['VAGRANT_SERVER_URL'] = 'https://vagrant.elab.pro'
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.box_url = "https://vagrant.elab.pro/ubuntu/jammy64"
+  config.vm.box_check_update = false
+  config.vm.boot_timeout = 600
+  config.ssh.forward_agent = true
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
+    vb.customize ["modifyvm", :id, "--audio", "none"]
+    vb.customize ["modifyvm", :id, "--nictype1", "virtio"]
+    vb.customize ["modifyvm", :id, "--nictype2", "virtio"]
+  end
+
+  config.vm.define "manager01", primary: true do |manager|
+    manager.vm.hostname = "do13-manager01"
+    manager.vm.network "private_network", ip: "192.168.58.10"
+    manager.vm.provider "virtualbox" do |vb|
+      vb.name = "do13-k3s-manager01"
+      vb.memory = 6144
+      vb.cpus = 4
+    end
+    manager.vm.provision "shell", path: "scripts/install-server.sh"
+  end
+
+  [["worker01", "192.168.58.11"], ["worker02", "192.168.58.12"]].each do |name, ip|
+    config.vm.define name do |worker|
+      worker.vm.hostname = "do13-#{name}"
+      worker.vm.network "private_network", ip: ip
+      worker.vm.provider "virtualbox" do |vb|
+        vb.name = "do13-k3s-#{name}"
+        vb.memory = 4096
+        vb.cpus = 2
+      end
+      worker.vm.provision "shell", path: "scripts/install-agent.sh"
+    end
+  end
+end
