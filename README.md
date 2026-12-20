@@ -34,6 +34,24 @@
 
 `Linux` · `Git` · `Docker` · `Docker Swarm` · `Kubernetes` · `k3s` · `Helm` · `Kustomize` · `GitLab CI/CD` · `Python` · `Flask` · `PostgreSQL` · `SQL` · `Prometheus` · `Grafana` · `Loki` · `Ansible` · `OpenTofu`
 
+## Достижения и обучение
+
+![Linux](https://img.shields.io/badge/Linux-изучено-000000?logo=linux&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-практика-2496ED?logo=docker&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-практика-326CE5?logo=kubernetes&logoColor=white)
+![CI/CD](https://img.shields.io/badge/GitLab_CI%2FCD-практика-FC6D26?logo=gitlab&logoColor=white)
+![Monitoring](https://img.shields.io/badge/Monitoring-Prometheus%20%2B%20Grafana-E6522C?logo=prometheus&logoColor=white)
+![Python certificate](https://img.shields.io/badge/Stepik-Python_certificate-2B2B2B?logo=python&logoColor=FFD343)
+![C certificate](https://img.shields.io/badge/Stepik-C_certificate-00599C?logo=c&logoColor=white)
+![SQL certificate](https://img.shields.io/badge/Karpov.Courses-SQL-336791?logo=postgresql&logoColor=white)
+
+Подтверждённое обучение и практика:
+
+- School 21 — Core Program, направление DevOps;
+- Karpov.Courses — «Симулятор SQL»;
+- Stepik — «Поколение Python»: курс для начинающих;
+- Stepik — «Основы программирования на C».
+
 Проекты описаны кратко и с акцентом на задачу, личный вклад, технические решения и результат.
 
 > Командные проекты отмечены отдельно, чтобы описание портфолио оставалось корректным и прозрачным.
@@ -45,6 +63,8 @@
 - Karpov.Courses — «Симулятор SQL».
 - Stepik — «Поколение Python»: курс для начинающих.
 - Stepik — «Основы программирования на C».
+
+Подробный список: [сертификаты и обучение](certificates/README.md).
 
 ## Контакты
 
