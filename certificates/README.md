@@ -13,5 +13,3 @@
 **School 21 — Core Program, направление DevOps**
 
 Практические темы: Linux, сети, Docker, Docker Swarm, Kubernetes, Helm, GitLab CI/CD, Prometheus, Grafana, Ansible и PostgreSQL.
-
-> PDF-файлы сертификатов пока не добавлены: перед публичной публикацией стоит отдельно решить, нужно ли размещать документы с полным именем и метаданными.
